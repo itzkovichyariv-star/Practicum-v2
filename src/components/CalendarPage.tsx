@@ -582,7 +582,7 @@ export default function CalendarPage({ data, context, onNavigate, userName, onRe
         )}
 
         {/* What is NOT on screen, said out loud rather than left to be discovered. */}
-        {(yearFilterActive || undated.length > 0 || context.courseId !== '__all__') && (
+        {(yearFilterActive || context.courseId !== '__all__') && (
           <div className="mt-6 text-[12.5px] leading-[1.7]" style={{ color: 'var(--text-soft)' }}>
             {context.courseId !== '__all__' && <div data-scope-note>מסונן לקורס: <strong>{context.courseId}</strong></div>}
             {yearFilterActive && (
@@ -591,10 +591,28 @@ export default function CalendarPage({ data, context, onNavigate, userName, onRe
                 ההרצאות מוצגות במלואן — בלוח, בכרטיס היום, בתצוגת השנה ובהתראת ההתנגשויות — כדי שלא תיקבע הרצאה על תאריך תפוס.
               </div>
             )}
-            {undated.length > 0 && <div data-undated-note>{undated.length} הרצאות ללא תאריך אינן מופיעות בלוח.</div>}
           </div>
         )}
       </section>
+
+      {undated.length > 0 && (
+        <section data-undated-note className="mb-8 rounded-2xl border p-4 sm:p-5" style={{ borderColor: 'var(--divider)' }}>
+          <h2 className="serif text-[19px]">אירועים ללא תאריך</h2>
+          <p className="mb-3 text-sm" style={{ color: 'var(--text-soft)' }}>הפריטים הבאים לא שובצו בלוח עד לקביעת מועד.</p>
+          <ul className="space-y-2">
+            {undated.map(lecture => (
+              <li key={lecture.id}>
+                <button type="button" onClick={() => setEditing(lecture)} className="text-start underline underline-offset-4">
+                  {lecture.topic || lecture.courseName || 'ללא כותרת'}
+                </button>
+                <span className="ms-2 text-sm" style={{ color: 'var(--text-soft)' }}>
+                  {[lecture.status, lecture.semester && `סמ׳ ${lecture.semester}`, lecture.year].filter(Boolean).join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* ── Conflicts: lectures already standing on a day the university has closed ── */}
       {(conflicts.length > 0 || classConflicts.length > 0 || overlapRows.length > 0) && (
