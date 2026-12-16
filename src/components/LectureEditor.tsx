@@ -4,6 +4,7 @@ import { dialPhone } from '../lib/dial';
 import { SEMESTERS, normalizeSemester } from '../lib/semester';
 import type { Lecture, Course } from '../lib/supabase';
 import { randomId } from '../lib/dataApi';
+import { isTentative, missingLectureFields } from '../lib/lectureDraft';
 import { openCalendarEvent } from './pageShared';
 import { getSession } from '../lib/session';
 import {
@@ -28,8 +29,8 @@ export function blockedReason(date: string | undefined, status?: string): string
 }
 import TimeInput from './TimeInput';
 
-const DEFAULT_TYPES = ['הרצאה', 'סדנה', 'סימולציה', 'מפגש', 'ייעוץ'];
-const DEFAULT_STATUSES = ['מאושר', 'ממתין לאישור', 'בקשה נשלחה', 'שינוי מתבצע', 'בוטל'];
+const DEFAULT_TYPES = ['הרצאה', 'סדנה', 'סימולציה', 'מפגש', 'ייעוץ', 'סיור', 'אירוע'];
+const DEFAULT_STATUSES = ['מאושר', 'ממתין לאישור', 'טנטטיבי', 'בקשה נשלחה', 'שינוי מתבצע', 'בוטל'];
 const DELIVERY_MODES = ['פרונטלי', 'זום', 'היברידי'];
 
 type Props = {
@@ -97,13 +98,11 @@ export default function LectureEditor({
     ? suggestEndTime(startValue, usual.minutes)
     : null;
   const rangeVisible = !range.ok && (showTimeErrors || timeFocus === null);
+  const contactRequired = !isTentative(form.status);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const missing: string[] = [];
-    if (!form.lecturer?.trim()) missing.push('שם המרצה');
-    if (!form.lecturerPhone?.trim()) missing.push('טלפון המרצה');
-    if (!form.lecturerEmail?.trim()) missing.push('מייל המרצה');
+    const missing = missingLectureFields(form);
     if (missing.length) {
       alert('שדות חובה חסרים:\n• ' + missing.join('\n• '));
       return;
@@ -281,9 +280,12 @@ export default function LectureEditor({
               <Field label="נושא / כותרת"><Input value={form.topic||''} onChange={v=>update('topic',v)} placeholder="למשל: בניית תכנית התערבות"/></Field>
             </div>
 
-            <Field label="שם המרצה *" required><Input value={form.lecturer||''} onChange={v=>update('lecturer',v)} placeholder="שם מלא" highlight={!form.lecturer?.trim()}/></Field>
-            <Field label="מייל המרצה *" required><Input type="email" value={form.lecturerEmail||''} onChange={v=>update('lecturerEmail',v)} placeholder="name@example.com" highlight={!form.lecturerEmail?.trim()}/></Field>
-            <Field label="טלפון המרצה *" required><Input value={form.lecturerPhone||''} onChange={v=>update('lecturerPhone',v)} placeholder="05X-XXXXXXX" highlight={!form.lecturerPhone?.trim()}/></Field>
+            <Field label="שם המרצה" required={contactRequired}><Input value={form.lecturer||''} onChange={v=>update('lecturer',v)} placeholder="שם מלא" highlight={contactRequired && !form.lecturer?.trim()}/></Field>
+            <Field label="מייל המרצה" required={contactRequired}><Input type="email" value={form.lecturerEmail||''} onChange={v=>update('lecturerEmail',v)} placeholder="name@example.com" highlight={contactRequired && !form.lecturerEmail?.trim()}/></Field>
+            <Field label="טלפון המרצה" required={contactRequired}><Input value={form.lecturerPhone||''} onChange={v=>update('lecturerPhone',v)} placeholder="05X-XXXXXXX" highlight={contactRequired && !form.lecturerPhone?.trim()}/></Field>
+            {!contactRequired && <p className="col-span-full text-sm" style={{ color: 'var(--text-soft)' }}>
+              באירוע טנטטיבי אפשר להשאיר תאריך ופרטי מרצה פתוחים עד לתיאום.
+            </p>}
             <Field label="אופן העברה"><Select value={form.location||''} onChange={v=>update('location',v)} options={DELIVERY_MODES} placeholder="בחר..."/></Field>
 
             <div className="col-span-full">

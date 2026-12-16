@@ -28,6 +28,7 @@ import type { Lecture, PracticumData } from './supabase';
 import { saveSnapshot } from './dataApi';
 import * as ms from './msGraph';
 import { syncGoogleSoon } from './gcalSync';
+import { isUndatedTentative } from './lectureDraft';
 
 export type LectureSaveResult =
   | { ok: true; lectures: Lecture[]; saved: Lecture; message: string }
@@ -135,7 +136,8 @@ export async function saveLecture(
   const idx = all.findIndex((l) => l.id === lecture.id);
   const isNew = idx < 0;
 
-  const synced = await syncLectureToOutlook(lecture, isNew ? 'create' : 'update');
+  const newUndatedDraft = isNew && isUndatedTentative(lecture);
+  const synced = newUndatedDraft ? lecture : await syncLectureToOutlook(lecture, isNew ? 'create' : 'update');
 
   let next: Lecture[];
   let message: string;
@@ -170,7 +172,7 @@ export async function saveLecture(
   // called us shows the new row on its next render instead of waiting for the refetch.
   (data.lectures as Lecture[]) = next;
   if (filledFor) (data.employers as any[]) = employers;
-  syncGoogleSoon(data);   // mirror into Google — a moved lecture moves there too
+  if (!newUndatedDraft) syncGoogleSoon(data);
 
   return { ok: true, lectures: next, saved: synced, message };
 }
