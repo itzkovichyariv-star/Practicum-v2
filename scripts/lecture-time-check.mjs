@@ -428,6 +428,41 @@ console.log('\nSLOTS: editing one slot');
   await ctx.close();
 }
 
+
+console.log('\nTENTATIVE EVENT: no contacts, dates, or calendar invites');
+{
+  const title = 'בדיקת תכנון ללא תאריך';
+  const { ctx, pg, errs } = await open('lectures');
+  const add = pg.getByRole('button', { name: /הרצאה חדשה/ });
+  await add.waitFor({ timeout: 30000 });
+  await add.click();
+  const form = pg.locator('.fixed.inset-0 form').first();
+  await form.locator('select').filter({ has: pg.locator('option').getByText('בקשה נשלחה', { exact: true }) }).selectOption('טנטטיבי');
+  await form.locator('input[placeholder="למשל: בניית תכנית התערבות"]').fill(title);
+  await submitEditor(pg);
+  const saved = await waitFor(lectureSavedAs(l => l.topic === title));
+  check('tentative event is saved with the date and all three lecturer fields blank',
+    !!saved && saved.status === 'טנטטיבי' && !saved.date && !saved.lecturer && !saved.lecturerPhone && !saved.lecturerEmail,
+    saved?.status || '(no save)');
+  check('no page errors (undated draft)', errs.length === 0, errs.join(' | '));
+  await ctx.close();
+  if (saved) {
+    FIXTURE.lectures.push(saved);
+    try {
+      const calendar = await open('calendar');
+      const item = calendar.pg.locator('[data-undated-note]').getByRole('button', { name: title, exact: true });
+      check('the calendar lists the undated draft outside the day grid',
+        await item.waitFor({ timeout: 15000 }).then(() => true).catch(() => false));
+      await item.click();
+      check('the list entry reopens the same draft',
+        (await calendar.pg.locator('.fixed.inset-0 input[placeholder="למשל: בניית תכנית התערבות"]').first().inputValue()) === title);
+      await calendar.ctx.close();
+    } finally {
+      FIXTURE.lectures.pop();
+    }
+  }
+}
+
 console.log('\nOFFLINE');
 check('no write went anywhere unexpected, in any scenario', everOther.length === 0, everOther.slice(0, 3).join(' | ') || 'none');
 console.log(`  · ${sockets.length} WebSocket(s) the app opened were held in a mock${sockets.length ? ` (${[...new Set(sockets)].join(', ')})` : ''}`);
